@@ -1,0 +1,20 @@
+name: FrontPOS Support Linux
+
+# FrontPOS Support (1. dec 2026): bygger kun Linux-udgaven (.deb, x86_64 og arm64) med vores server/noegle
+# (hbb_common-fork), til supporterens egen Linux-pc. Startes manuelt; filerne laegges som artefakter og paa
+# udgivelsen "frontpos-linux-test".
+on:
+  workflow_dispatch:
+
+# Info : Udgivelsen kraever skriveadgang; organisationens standard er kun laesning.
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "frontpos-linux-test"
+      only-linux: true

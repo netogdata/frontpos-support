@@ -20,6 +20,10 @@ on:
         # FrontPOS Support: kun Windows (Flutter-udgaven), ingen Android/macOS/iOS/Linux.
         type: boolean
         default: false
+      only-linux:
+        # FrontPOS Support (1. dec 2026): kun Linux (.deb til x86_64 og arm64), til supporterens egen Linux-pc.
+        type: boolean
+        default: false
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
 # variables from this workflow!
@@ -108,7 +112,7 @@ jobs:
         run: python res/update/generate_update_metadata.py check-key
 
   generate-sbom:
-    if: ${{ !inputs.only-android && !inputs.only-windows }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows) }}
     needs: [validate-update-metadata-keys]
     runs-on: ubuntu-latest
 
@@ -165,7 +169,7 @@ jobs:
       target_version: Windows10
 
   build-for-windows-flutter:
-    if: ${{ !inputs.only-android }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android) }}
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: ${{ matrix.job.os }}
@@ -598,7 +602,7 @@ jobs:
   # The fallback for the flutter version, we use Sciter for 32bit Windows.
   build-for-windows-sciter:
     # FrontPOS (25. nov 2026): ogsaa i "FrontPOS Support Windows" (only-windows), til QuickSupport paa Windows 7/8 (32-bit).
-    if: ${{ !inputs.only-android }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android) }}
     name: ${{ matrix.job.target }} (${{ matrix.job.os }})
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.os }}
@@ -816,7 +820,7 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact) }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact)) }}
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -938,7 +942,7 @@ jobs:
 
 
   build-for-macOS:
-    if: ${{ !inputs.only-android && !inputs.only-windows }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows) }}
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -1231,7 +1235,7 @@ jobs:
   publish-signed-update-metadata:
     needs: [build-for-windows-flutter, build-for-windows-sciter, build-for-macOS]
     runs-on: ubuntu-22.04
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact && inputs.publish-update-metadata && github.repository == 'rustdesk/rustdesk') }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact && inputs.publish-update-metadata && github.repository == 'rustdesk/rustdesk')) }}
     concurrency:
       group: signed-update-${{ inputs.upload-tag }}
       cancel-in-progress: false
@@ -1369,7 +1373,7 @@ jobs:
       - build-for-windows-flutter
       - build-for-windows-sciter
     runs-on: ubuntu-latest
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact) }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact)) }}
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -1450,7 +1454,7 @@ jobs:
           files: rustdesk-${{ env.VERSION }}-unsigned.tar.gz
 
   build-rustdesk-android:
-    if: ${{ !inputs.only-windows }}
+    if: ${{ !inputs.only-linux && (!inputs.only-windows) }}
     needs: [generate-bridge]
     name: build rustdesk android apk ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
@@ -1760,7 +1764,7 @@ jobs:
   build-rustdesk-android-universal:
     needs: [build-rustdesk-android]
     name: build rustdesk android universal apk
-    if: ${{ !inputs.only-windows && inputs.upload-artifact }}
+    if: ${{ !inputs.only-linux && (!inputs.only-windows && inputs.upload-artifact) }}
     runs-on: ubuntu-24.04
     env:
       reltype: release
@@ -1959,7 +1963,7 @@ jobs:
             signed-apk/rustdesk-${{ env.VERSION }}-universal${{ env.suffix }}.apk
 
   build-rustdesk-linux:
-    if: ${{ !inputs.only-android && !inputs.only-windows }}
+    if: ${{ inputs.only-linux || (!inputs.only-android && !inputs.only-windows) }}
     needs: [generate-bridge]
     name: build rustdesk linux ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.on }}
@@ -2314,7 +2318,7 @@ jobs:
   # old for it. A separate job rather than a matrix entry of build-rustdesk-linux: appimage and
   # flatpak need that job, and a failure here must not skip them.
   build-rustdesk-linux-drm:
-    if: ${{ !inputs.only-android && !inputs.only-windows }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows) }}
     needs: [generate-bridge]
     name: build rustdesk linux drm x86_64
     runs-on: ubuntu-22.04
@@ -2634,7 +2638,7 @@ jobs:
           path: ${{ env.DRM_DEB }}
 
   build-rustdesk-linux-sciter:
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact) }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact)) }}
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.on }}
     name: build-rustdesk-linux-sciter ${{ matrix.job.target }}
@@ -2880,7 +2884,7 @@ jobs:
     name: Build appimage ${{ matrix.job.target }}
     needs: [build-rustdesk-linux]
     runs-on: ubuntu-22.04
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact) }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -2935,7 +2939,7 @@ jobs:
       - build-rustdesk-linux
       - build-rustdesk-linux-sciter
     runs-on: ${{ matrix.job.on }}
-    if: ${{ !inputs.only-android && !inputs.only-windows && (inputs.upload-artifact) }}
+    if: ${{ !inputs.only-linux && (!inputs.only-android && !inputs.only-windows && (inputs.upload-artifact)) }}
     strategy:
       fail-fast: false
       matrix:
