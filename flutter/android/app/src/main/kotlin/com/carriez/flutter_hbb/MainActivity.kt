@@ -30,6 +30,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.util.DisplayMetrics
 import androidx.annotation.RequiresApi
 import org.json.JSONArray
@@ -673,6 +675,56 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                // Info : Modtagne APK'er (7. dec 2026): supporteren sender en APK til appens egen mappe og trykker
+                //        "Installer"; Android viser sin egen installationsdialog. Kun filer i appens mappe.
+                LIST_RECEIVED_APKS -> {
+                    // Info : Play-udgaven har ikke tilladelsen (fjernes i workflowet) - saa intet kort.
+                    val roots = if (canInstallApks()) listOfNotNull(getExternalFilesDir(null)) else emptyList()
+                    val files = JSONArray()
+                    roots.flatMap { root -> root.walkTopDown().maxDepth(3).filter { it.isFile && it.extension.equals("apk", true) }.toList() }
+                        .sortedByDescending { it.lastModified() }
+                        .forEach { file ->
+                            files.put(JSONObject().apply {
+                                put("path", file.absolutePath)
+                                put("name", file.name)
+                                put("size", file.length())
+                                put("modified", file.lastModified())
+                            })
+                        }
+                    result.success(files.toString())
+                }
+                INSTALL_APK -> {
+                    val path = (call.arguments as? Map<*, *>)?.get("path") as? String
+                    val file = path?.let { canonicalAppScopedFile(it) }
+                    if (file == null || !file.isFile || !file.extension.equals("apk", true)) {
+                        result.error("invalid_source", "Not an APK in app-scoped storage", null)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                        // Info : Foerste gang: Android skal have lov til at FrontPOS Support installerer apps.
+                        try {
+                            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                        } catch (e: Exception) {
+                            Log.e(logTag, "Unable to open unknown sources settings", e)
+                        }
+                        result.success("need_permission")
+                    } else {
+                        try {
+                            val uri = FileProvider.getUriForFile(this, "$packageName.apkprovider", file)
+                            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                            result.success("started")
+                        } catch (e: Exception) {
+                            Log.e(logTag, "Unable to start the installer", e)
+                            result.error("install_failed", e.message, null)
+                        }
+                    }
+                }
+                DELETE_RECEIVED_FILE -> {
+                    val path = (call.arguments as? Map<*, *>)?.get("path") as? String
+                    val file = path?.let { canonicalAppScopedFile(it) }
+                    result.success(file != null && file.isFile && file.delete())
+                }
                 GET_VALUE -> {
                     if (call.arguments is String) {
                         if (call.arguments == KEY_IS_SUPPORT_VOICE_CALL) {
@@ -696,6 +748,13 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+
+    /** Udgaven fra download.frontpos.dk har REQUEST_INSTALL_PACKAGES; Google Play-udgaven ikke (7. dec 2026). */
+    private fun canInstallApks(): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains("android.permission.REQUEST_INSTALL_PACKAGES") == true
+    }.getOrDefault(false)
 
     private fun canonicalAppScopedFile(path: String): File? {
         val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return null

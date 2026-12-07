@@ -16,6 +16,7 @@ import '../../models/server_model.dart';
 import '../../utils/android_documents.dart';
 import 'home_page.dart';
 import 'frontpos_link.dart';
+import 'frontpos_received.dart';
 
 class ServerPage extends StatefulWidget implements PageShape {
   @override
@@ -214,6 +215,7 @@ class _ServerPageState extends State<ServerPage> {
                             ? ServerInfo()
                             : ServiceNotRunningNotification(),
                         const FrontPosLinkCard(),
+                        const FrontPosReceivedCard(),
                         const ConnectionManager(),
                         const PermissionChecker(),
                         SizedBox.fromSize(size: const Size(0, 15.0)),
@@ -573,14 +575,16 @@ class _PermissionCheckerState extends State<PermissionChecker> {
     try {
       final workspace = await gFFI.dialogManager.show<bool>(
           (_, close, __) => CustomAlertDialog(
-                title: Text(translate('Change Path')),
+                title: const Text('Mappe til filoverførsel'),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   ListTile(
-                    title: Text(translate('RustDesk storage')),
+                    title: const Text('FrontPOS Supports egen mappe'),
+                    subtitle: const Text('Kun supporten kan se filerne'),
                     onTap: () => close(true),
                   ),
                   ListTile(
-                    title: Text('${translate('Other folders')}…'),
+                    title: const Text('Vælg en mappe…'),
+                    subtitle: const Text('Fx en ny mappe "FrontPOS" under Download'),
                     onTap: () => close(false),
                   ),
                 ]),
@@ -646,6 +650,19 @@ class _PermissionCheckerState extends State<PermissionChecker> {
             serverModel.inputOk,
             serverModel.toggleInput,
           ),
+          // FrontPOS Support (7. dec 2026): mappen, supporteren kan sende filer til og hente fra - som i RustDesk:
+          // appens egen mappe eller en mappe, personen ved enheden selv vaelger i Androids mappevaelger (fx
+          // Download/FrontPOS). Ingen saerlig tilladelse, saa det virker ogsaa i Google Play-udgaven.
+          if (isAndroid)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.folder_shared_outlined),
+              title: const Text('Mappe til filoverførsel'),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: !permissionChangeLocked,
+              onTap: _selectFolder,
+            ),
           // FrontPOS Support: kun det noedvendige for kunden; resten er sat som standard.
           if (kFrontPosShowAdvancedPermissions) ...[
           PermissionRow(

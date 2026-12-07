@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FrontPOS (7. dec 2026): kun appens egen mappe til modtagne filer (getExternalFilesDir) deles med installationsprogrammet. -->
+<paths>
+    <external-files-path name="received" path="." />
+</paths>

@@ -1897,6 +1897,9 @@ jobs:
           flutter build apk "--${{ env.reltype }}" --target-platform android-arm64,android-arm,android-x64${{ env.x86_target }}
           # FrontPOS (27. nov 2026): ogsaa en .aab til Google Play; den signeres lokalt med FrontPOS' 9C:50-noegle.
           if [ "${{ env.reltype }}" = "release" ]; then
+            # FrontPOS (7. dec 2026): Google Play tillader ikke REQUEST_INSTALL_PACKAGES til en supportapp; Play-udgaven
+            # bygges uden, saa "Installer modtaget APK" kun findes i udgaven fra download.frontpos.dk.
+            sed -i '/android.permission.REQUEST_INSTALL_PACKAGES/d' android/app/src/main/AndroidManifest.xml
             flutter build appbundle --release --target-platform android-arm64,android-arm,android-x64
           fi
           popd
